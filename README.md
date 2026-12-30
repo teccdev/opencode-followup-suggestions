@@ -71,7 +71,7 @@ Restart OpenCode (or the desktop app) and open the Web UI. Approve the plugin's 
 | `acceptKey` | `"tab"` | Key that accepts the suggestion. Set to `"none"` to disable. |
 | `dismissKey` | `"alt+backspace"` | Key that dismisses the suggestion for the current turn. Set to `"none"` to disable. The Web UI consumes `Escape` before plugins see it, so the default avoids it; use `"escape"` if your host passes Escape through. |
 | `suggestKey` | `"mod+alt+s"` | Key that requests a suggestion manually (`Ctrl+Alt+S` on Linux/Windows, `Cmd+Option+S` on macOS). Set to `"none"` to disable the key; the palette command stays. |
-| `showAcceptKey` | `true` | Show the accept key hint in front of the ghost text. |
+| `showAcceptKey` | `true` | Show the accept key hint after the ghost text, like `[Tab]`. |
 | `predictOnOpen` | `true` | Also predict when an idle session with an assistant reply is opened, reloaded, or switched to. |
 | `loadingText` | `"Finding a follow-up…"` | Status ghost text shown while a prediction is running. Set to `""` to hide it. |
 | `styleExamples` | `24` | Number of recent short user replies included as style examples (0–100). Set to `0` to disable style matching. |

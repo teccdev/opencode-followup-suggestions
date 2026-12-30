@@ -753,7 +753,7 @@ function createController(ctx, options) {
       const acceptHint = options.showAcceptKey && options.acceptKey ? hint() : "";
       return {
         kind: "suggestion",
-        text: acceptHint ? `${acceptHint} ${state.text}` : state.text,
+        text: acceptHint ? `${state.text} [${acceptHint}]` : state.text,
       };
     }
     if (state.kind === "predicting" && options.loadingText) {
