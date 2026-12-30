@@ -18,6 +18,10 @@ Suggestions come from the session's own model, using the end of the last assista
 
 ## Install
 
+Paste this repo link and tell your agent to do it because you're lazy.
+
+Or if you want to do it the old fashioned way:
+
 Clone the repo:
 
 ```sh
