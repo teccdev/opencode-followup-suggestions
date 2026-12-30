@@ -1,0 +1,35 @@
+{
+  "name": "opencode-followup-suggestions",
+  "version": "1.0.0",
+  "description": "Codex-style follow-up prompt suggestions as ghost text in the OpenCode Desktop and Web composer",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "gui",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "opencode": ">=2.6.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/teccdev/opencode-followup-suggestions.git"
+  },
+  "homepage": "https://github.com/teccdev/opencode-followup-suggestions#readme",
+  "bugs": {
+    "url": "https://github.com/teccdev/opencode-followup-suggestions/issues"
+  },
+  "keywords": [
+    "opencode-plugin",
+    "gui",
+    "desktop",
+    "web",
+    "suggestion",
+    "ghost-text",
+    "prompt"
+  ]
+}

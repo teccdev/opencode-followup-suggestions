@@ -1,0 +1,9 @@
+id = "opencode-followup-suggestions"
+name = "Follow-up Suggestions"
+version = "1.0.0"
+description = "Suggests your next prompt as ghost text in the composer after each reply."
+contract = "1.22"
+entry = "index.js"
+os = ["linux", "macos", "windows", "web"]
+capabilities = ["server-write"]
+license = "MIT"
