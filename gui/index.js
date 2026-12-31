@@ -247,47 +247,10 @@ function assistantText(message) {
     .join("\n\n");
 }
 
-function lastTurnKey(messages) {
-  let lastAssistantID;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (!message) continue;
-    if (message.type === "assistant") {
-      if (!lastAssistantID) lastAssistantID = message.id;
-      continue;
-    }
-    if (message.type === "user") return `${message.id}:${lastAssistantID ?? ""}`;
-  }
-  return null;
-}
-
 function clipTail(text, max) {
   const trimmed = String(text).trim();
   if (trimmed.length <= max) return trimmed;
   return `\u2026${trimmed.slice(trimmed.length - max + 1)}`;
-}
-
-function lastTurnParts(messages) {
-  let lastUserIndex = -1;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (message && message.type === "user" && messageText(message).trim()) {
-      lastUserIndex = index;
-      break;
-    }
-  }
-  if (lastUserIndex === -1) return null;
-
-  const userText = messageText(messages[lastUserIndex]).trim();
-  const replyParts = [];
-  for (let index = lastUserIndex + 1; index < messages.length; index += 1) {
-    const message = messages[index];
-    if (!message || message.type !== "assistant") continue;
-    const text = assistantText(message).trim();
-    if (text) replyParts.push(text);
-  }
-  if (!replyParts.length) return null;
-  return { userText, assistantText: replyParts.join("\n\n") };
 }
 
 function shortStylePrompt(value, maxChars) {
@@ -431,18 +394,57 @@ function createController(ctx, options) {
     syncGhost();
   }
 
-  function fetchMessages(session) {
+  async function fetchTurn(session) {
     const timeout = Math.max(1, Math.min(300, Math.ceil(options.timeoutMs / 1000)));
-    return server.RequestAsync(
-      "GET",
-      `/api/session/${server.EncodeUri(session.id)}/message?order=desc&limit=8`,
-      undefined,
-      { server: session.serverId, directory: session.directory, timeout },
-    ).then((response) => {
-      const body = response && response.json;
-      const data = body && typeof body === "object" && "data" in body ? body.data : body;
-      return Array.isArray(data) ? data.slice().reverse() : [];
+    const sid = server.EncodeUri(session.id);
+    const get = (path) =>
+      server
+        .RequestAsync("GET", path, undefined, {
+          server: session.serverId,
+          directory: session.directory,
+          timeout,
+        })
+        .then((response) => {
+          if (!response || !response.ok) throw new Error(responseError(response));
+          const body = response.json;
+          const data = body && typeof body === "object" && "data" in body ? body.data : body;
+          return Array.isArray(data) ? data : [];
+        });
+
+    // A single turn can contain more than 8 assistant/meta messages (tool calls,
+    // system notes, idle markers), so fetch the last user message directly
+    // instead of scanning a fixed window of mixed message types.
+    const [users, assistants] = await Promise.all([
+      get(`/api/session/${sid}/message?order=desc&limit=1&type=user`),
+      get(`/api/session/${sid}/message?order=desc&limit=20&type=assistant`),
+    ]);
+
+    const lastUser = users[0];
+    if (!lastUser || typeof lastUser.id !== "string") return null;
+    const userCreated = lastUser.time && typeof lastUser.time.created === "number" ? lastUser.time.created : null;
+    const replies = assistants.filter((message) => {
+      if (!message || message.type !== "assistant") return false;
+      if (userCreated === null) return true;
+      const created = message.time && typeof message.time.created === "number" ? message.time.created : null;
+      return created === null || created >= userCreated;
     });
+    const latestAssistantID = replies.length ? replies[0].id || "" : "";
+    const turnKey = `${lastUser.id}:${latestAssistantID}`;
+    if (!replies.length) return { turnKey, parts: null };
+
+    const replyParts = [];
+    for (let index = replies.length - 1; index >= 0; index -= 1) {
+      const text = assistantText(replies[index]).trim();
+      if (text) replyParts.push(text);
+    }
+    if (!replyParts.length) return { turnKey, parts: null };
+    return {
+      turnKey,
+      parts: {
+        userText: messageText(lastUser).trim(),
+        assistantText: replyParts.join("\n\n"),
+      },
+    };
   }
 
   async function fetchJson(session, path, timeoutMs) {
@@ -637,9 +639,9 @@ function createController(ctx, options) {
   }
 
   async function checkAndPredict(session, key, run, manual) {
-    let messages;
+    let turn;
     try {
-      messages = await fetchMessages(session);
+      turn = await fetchTurn(session);
     } catch (error) {
       debug("message fetch failed", errorMessage(error));
       if (run !== token) return;
@@ -669,17 +671,23 @@ function createController(ctx, options) {
       return;
     }
 
-    const turnKey = lastTurnKey(messages);
-    const parts = lastTurnParts(messages);
-    if (!turnKey || !parts) {
-      debug("skip", !turnKey ? "no user message" : "no assistant reply yet");
+    if (!turn) {
+      debug("skip", "no user message");
+      busy = false;
+      state = { kind: "idle" };
+      if (manual) showToast("Follow-up Suggestions", "Send a message first.");
+      notify();
+      syncGhost();
+      return;
+    }
+
+    const { turnKey, parts } = turn;
+    if (!parts) {
+      debug("skip", "no assistant reply yet");
       busy = false;
       state = { kind: "idle" };
       if (manual) {
-        showToast(
-          "Follow-up Suggestions",
-          !turnKey ? "Send a message first." : "Wait for the assistant reply before requesting a suggestion.",
-        );
+        showToast("Follow-up Suggestions", "Wait for the assistant reply before requesting a suggestion.");
       }
       notify();
       syncGhost();
